@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout - ShopHub</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <header>
+        <nav class="container">
+            <a href="/" class="logo">ShopHub</a>
+            <ul class="nav-links" id="authLinks">
+                <a href="#" onclick="showLoginModal()">Login</a>
+                <a href="#" onclick="showRegisterModal()">Register</a>
+            </ul>
+            <div class="cart-icon" onclick="window.location.href='/cart'">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                </svg>
+                <span class="cart-count" id="cartCount" style="display: none;">0</span>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container" style="margin-top: 2rem;">
+        <h1 style="margin-bottom: 2rem;">Checkout</h1>
+        <div id="checkoutContent">
+            <div class="loading">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2025 ShopHub. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <div id="authModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Login</h2>
+                <button class="close-modal" onclick="closeModal('authModal')">&times;</button>
+            </div>
+            <form id="authForm"></form>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        async function loadCheckout() {
+            if (!currentUser) {
+                document.getElementById('checkoutContent').innerHTML = `
+                    <div class="empty-state">
+                        <h2>Please login to checkout</h2>
+                        <button class="btn btn-primary" onclick="showLoginModal()">Login</button>
+                    </div>
+                `;
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/cart', {
+                    headers: getAuthHeaders()
+                });
+                
+                const cart = await response.json();
+                
+                if (cart.items.length === 0) {
+                    document.getElementById('checkoutContent').innerHTML = `
+                        <div class="empty-state">
+                            <h2>Your cart is empty</h2>
+                            <button class="btn btn-primary" onclick="window.location.href='/'">Continue Shopping</button>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const subtotal = cart.items.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+                const shipping = subtotal > 50 ? 0 : 10;
+                const total = subtotal + shipping;
+                
+                document.getElementById('checkoutContent').innerHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 400px; gap: 2rem;">
+                        <div class="checkout-form">
+                            <h2 style="margin-bottom: 1.5rem;">Shipping Information</h2>
+                            <form id="checkoutForm" onsubmit="handleCheckout(event)">
+                                <div class="form-group">
+                                    <label>Full Name *</label>
+                                    <input type="text" id="fullName" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Email *</label>
+                                    <input type="email" id="email" value="${currentUser.email}" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Phone Number *</label>
+                                    <input type="tel" id="phone" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Address *</label>
+                                    <textarea id="address" rows="3" required></textarea>
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                    <div class="form-group">
+                                        <label>City *</label>
+                                        <input type="text" id="city" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Postal Code *</label>
+                                        <input type="text" id="postalCode" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Country *</label>
+                                    <input type="text" id="country" required>
+                                </div>
+                                
+                                <h2 style="margin: 2rem 0 1.5rem;">Payment Information</h2>
+                                <div class="form-group">
+                                    <label>Card Number *</label>
+                                    <input type="text" id="cardNumber" placeholder="1234 5678 9012 3456" required>
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                    <div class="form-group">
+                                        <label>Expiry Date *</label>
+                                        <input type="text" id="expiry" placeholder="MM/YY" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>CVV *</label>
+                                        <input type="text" id="cvv" placeholder="123" required>
+                                    </div>
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 1rem; margin-top: 1rem;">
+                                    Place Order - $${total.toFixed(2)}
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <div>
+                            <div class="cart-summary">
+                                <h2 style="margin-bottom: 1.5rem;">Order Summary</h2>
+                                ${cart.items.map(item => `
+                                    <div style="display: flex; justify-content: space-between; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
+                                        <div>
+                                            <p style="font-weight: 600;">${item.product.name}</p>
+                                            <p style="color: var(--text-light); font-size: 0.875rem;">Qty: ${item.quantity}</p>
+                                        </div>
+                                        <p style="font-weight: 600;">$${(item.product.price * item.quantity).toFixed(2)}</p>
+                                    </div>
+                                `).join('')}
+                                <div class="summary-row">
+                                    <span>Subtotal:</span>
+                                    <span>$${subtotal.toFixed(2)}</span>
+                                </div>
+                                <div class="summary-row">
+                                    <span>Shipping:</span>
+                                    <span>${shipping === 0 ? 'FREE' : '$' + shipping.toFixed(2)}</span>
+                                </div>
+                                <div class="summary-row total">
+                                    <span>Total:</span>
+                                    <span>$${total.toFixed(2)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('checkoutContent').innerHTML = `
+                    <div class="empty-state">
+                        <h2>Error loading checkout</h2>
+                    </div>
+                `;
+            }
+        }
+        
+        async function handleCheckout(e) {
+            e.preventDefault();
+            
+            const fullName = document.getElementById('fullName').value;
+            const email = document.getElementById('email').value;
+            const phone = document.getElementById('phone').value;
+            const address = document.getElementById('address').value;
+            const city = document.getElementById('city').value;
+            const postalCode = document.getElementById('postalCode').value;
+            const country = document.getElementById('country').value;
+            
+            const shippingAddress = `${fullName}\n${address}\n${city}, ${postalCode}\n${country}\nPhone: ${phone}\nEmail: ${email}`;
+            
+            try {
+                const response = await fetch('/api/orders', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ shipping_address: shippingAddress })
+                });
+                
+                if (response.ok) {
+                    const order = await response.json();
+                    document.getElementById('checkoutContent').innerHTML = `
+                        <div class="empty-state">
+                            <h2 style="color: var(--secondary-color);">Order Placed Successfully! 🎉</h2>
+                            <p>Order ID: #${order.id}</p>
+                            <p>Total: $${order.total_amount.toFixed(2)}</p>
+                            <p style="margin-top: 1rem;">Thank you for your purchase! You will receive a confirmation email shortly.</p>
+                            <button class="btn btn-primary" onclick="window.location.href='/'">Continue Shopping</button>
+                        </div>
+                    `;
+                    updateCartCount();
+                } else {
+                    showAlert('Failed to place order', 'error');
+                }
+            } catch (error) {
+                showAlert('Failed to place order', 'error');
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            await checkAuth();
+            loadCheckout();
+        });
+    </script>
+</body>
+</html>

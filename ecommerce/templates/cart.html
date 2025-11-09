@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart - ShopHub</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <header>
+        <nav class="container">
+            <a href="/" class="logo">ShopHub</a>
+            <ul class="nav-links" id="authLinks">
+                <a href="#" onclick="showLoginModal()">Login</a>
+                <a href="#" onclick="showRegisterModal()">Register</a>
+            </ul>
+            <div class="cart-icon" onclick="window.location.href='/cart'">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                </svg>
+                <span class="cart-count" id="cartCount" style="display: none;">0</span>
+            </div>
+        </nav>
+    </header>
+
+    <main class="cart-container">
+        <h1 style="margin-bottom: 2rem;">Shopping Cart</h1>
+        <div id="cartContent">
+            <div class="loading">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2025 ShopHub. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <div id="authModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Login</h2>
+                <button class="close-modal" onclick="closeModal('authModal')">&times;</button>
+            </div>
+            <form id="authForm"></form>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        async function loadCart() {
+            if (!currentUser) {
+                document.getElementById('cartContent').innerHTML = `
+                    <div class="empty-state">
+                        <h2>Please login to view your cart</h2>
+                        <button class="btn btn-primary" onclick="showLoginModal()">Login</button>
+                    </div>
+                `;
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/cart', {
+                    headers: getAuthHeaders()
+                });
+                
+                const cart = await response.json();
+                
+                if (cart.items.length === 0) {
+                    document.getElementById('cartContent').innerHTML = `
+                        <div class="empty-state">
+                            <h2>Your cart is empty</h2>
+                            <p>Start shopping to add items to your cart</p>
+                            <button class="btn btn-primary" onclick="window.location.href='/'">Continue Shopping</button>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const subtotal = cart.items.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+                const shipping = subtotal > 50 ? 0 : 10;
+                const total = subtotal + shipping;
+                
+                document.getElementById('cartContent').innerHTML = `
+                    <div class="cart-items">
+                        ${cart.items.map(item => `
+                            <div class="cart-item">
+                                <img src="${item.product.image_url}" alt="${item.product.name}" class="cart-item-image">
+                                <div class="cart-item-details">
+                                    <h3>${item.product.name}</h3>
+                                    <p class="cart-item-price">$${item.product.price.toFixed(2)}</p>
+                                    <div class="quantity-controls">
+                                        <button class="quantity-btn" onclick="updateQuantity(${item.product.id}, ${item.quantity - 1})">-</button>
+                                        <span class="quantity-display">${item.quantity}</span>
+                                        <button class="quantity-btn" onclick="updateQuantity(${item.product.id}, ${item.quantity + 1})">+</button>
+                                    </div>
+                                </div>
+                                <div class="cart-item-actions">
+                                    <p style="font-weight: 600; font-size: 1.25rem;">$${(item.product.price * item.quantity).toFixed(2)}</p>
+                                    <button class="remove-btn" onclick="removeItem(${item.product.id})">Remove</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="cart-summary">
+                        <div class="summary-row">
+                            <span>Subtotal:</span>
+                            <span>$${subtotal.toFixed(2)}</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Shipping:</span>
+                            <span>${shipping === 0 ? 'FREE' : '$' + shipping.toFixed(2)}</span>
+                        </div>
+                        <div class="summary-row total">
+                            <span>Total:</span>
+                            <span>$${total.toFixed(2)}</span>
+                        </div>
+                        <button class="btn btn-primary" style="width: 100%; margin-top: 1rem; padding: 1rem;" onclick="window.location.href='/checkout'">
+                            Proceed to Checkout
+                        </button>
+                        <button class="btn btn-outline" style="width: 100%; margin-top: 1rem; padding: 1rem;" onclick="window.location.href='/'">
+                            Continue Shopping
+                        </button>
+                    </div>
+                `;
+                
+                updateCartCount();
+            } catch (error) {
+                document.getElementById('cartContent').innerHTML = `
+                    <div class="empty-state">
+                        <h2>Error loading cart</h2>
+                    </div>
+                `;
+            }
+        }
+        
+        async function updateQuantity(productId, quantity) {
+            try {
+                const response = await fetch('/api/cart/update', {
+                    method: 'PUT',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ product_id: productId, quantity })
+                });
+                
+                if (response.ok) {
+                    loadCart();
+                }
+            } catch (error) {
+                showAlert('Failed to update quantity', 'error');
+            }
+        }
+        
+        async function removeItem(productId) {
+            try {
+                const response = await fetch(`/api/cart/remove/${productId}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
+                
+                if (response.ok) {
+                    showAlert('Item removed from cart', 'success');
+                    loadCart();
+                }
+            } catch (error) {
+                showAlert('Failed to remove item', 'error');
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            await checkAuth();
+            loadCart();
+        });
+    </script>
+</body>
+</html>

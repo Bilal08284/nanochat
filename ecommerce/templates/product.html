@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details - ShopHub</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <header>
+        <nav class="container">
+            <a href="/" class="logo">ShopHub</a>
+            <ul class="nav-links" id="authLinks">
+                <a href="#" onclick="showLoginModal()">Login</a>
+                <a href="#" onclick="showRegisterModal()">Register</a>
+            </ul>
+            <div class="cart-icon" onclick="window.location.href='/cart'">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                </svg>
+                <span class="cart-count" id="cartCount" style="display: none;">0</span>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container" style="margin-top: 2rem;">
+        <div id="productDetail" style="display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; background: white; padding: 2rem; border-radius: 12px;">
+            <div class="loading">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2025 ShopHub. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <div id="authModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Login</h2>
+                <button class="close-modal" onclick="closeModal('authModal')">&times;</button>
+            </div>
+            <form id="authForm"></form>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        async function loadProductDetail() {
+            const productId = window.location.pathname.split('/').pop();
+            const container = document.getElementById('productDetail');
+            
+            try {
+                const response = await fetch(`/api/products/${productId}`);
+                const product = await response.json();
+                
+                container.innerHTML = `
+                    <div>
+                        <img src="${product.image_url}" alt="${product.name}" style="width: 100%; border-radius: 12px;">
+                    </div>
+                    <div>
+                        <div class="product-category" style="font-size: 1rem; margin-bottom: 1rem;">${product.category}</div>
+                        <h1 style="font-size: 2.5rem; margin-bottom: 1rem;">${product.name}</h1>
+                        <p class="product-price" style="font-size: 2rem; margin-bottom: 2rem;">$${product.price.toFixed(2)}</p>
+                        <p style="color: var(--text-light); line-height: 1.8; margin-bottom: 2rem;">${product.description}</p>
+                        <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
+                            <label style="font-weight: 600;">Quantity:</label>
+                            <div class="quantity-controls">
+                                <button class="quantity-btn" onclick="changeQuantity(-1)">-</button>
+                                <span class="quantity-display" id="quantity">1</span>
+                                <button class="quantity-btn" onclick="changeQuantity(1)">+</button>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" style="width: 100%; padding: 1rem; font-size: 1.125rem;" onclick="addProductToCart()">
+                            Add to Cart
+                        </button>
+                        <button class="btn btn-outline" style="width: 100%; padding: 1rem; font-size: 1.125rem; margin-top: 1rem;" onclick="window.location.href='/'">
+                            Continue Shopping
+                        </button>
+                        <div style="margin-top: 2rem; padding: 1.5rem; background: var(--bg-light); border-radius: 8px;">
+                            <p style="margin-bottom: 0.5rem;"><strong>Stock:</strong> ${product.stock} units available</p>
+                            <p style="margin-bottom: 0.5rem;"><strong>Free Shipping</strong> on orders over $50</p>
+                            <p><strong>30-day</strong> return policy</p>
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                container.innerHTML = '<div class="empty-state"><h2>Product not found</h2></div>';
+            }
+        }
+        
+        let quantity = 1;
+        
+        function changeQuantity(delta) {
+            quantity = Math.max(1, quantity + delta);
+            document.getElementById('quantity').textContent = quantity;
+        }
+        
+        async function addProductToCart() {
+            const productId = window.location.pathname.split('/').pop();
+            await addToCart(parseInt(productId), quantity);
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProductDetail();
+        });
+    </script>
+</body>
+</html>
